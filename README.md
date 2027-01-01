@@ -126,3 +126,41 @@ scripts/install-aerial-lite.sh        一键安装/重启 Aerial Lite
 - https://github.com/pengchujin/aerial-tv （`docs/LITE.md` 讲 Lite 的能力边界：不支持航拍动态壁纸，但屏保支持 Apple 航拍）
 - https://aerial.qust.me/download/aerial-lite.apk
 - 夏普同代机型开 ADB 的社区记录（ASettings.apk / 工厂菜单等）：ZNDS 论坛相关帖
+
+## 六、默认桌面 + 桌面磁贴（2027-01-02 追加）
+
+### 设为默认桌面（已完成）
+原生设置 → 主屏幕 → 选 **Aerial Lite**（`com.android.settings/.Settings` 可由 adb shell 直接拉起）。
+实测按 Home 后 `mCurrentFocus=app.orchard.tv.lite/app.orchard.tv.lite.HomeActivity`。
+
+### 把「工厂菜单 / ADB 设置」放到桌面
+Aerial Lite 桌面只显示带 LAUNCHER 图标的 App，`FactoryAdjust` 不会自动出现。做法：自己做了一个极小的包装 APK **`app.orchard.tv.box`（ADB 工程菜单）**，点开就直接调起 `com.android.FactoryAdjust/.FactoryActivity`：
+
+```java
+// work/toolbox/src/app/orchard/tv/box/MainActivity.java
+Intent i = new Intent();
+i.setClassName("com.android.FactoryAdjust", "com.android.FactoryAdjust.FactoryActivity");
+startActivity(i);
+```
+
+- 编译：`javac -source 8 -target 8`（JDK 26 + `android-36/android.jar`）→ `d8` 出 `classes.dex` → `aapt2 link` 出 base.apk → `zip` 加 dex → `zipalign` → `apksigner`（自签 debug keystore）
+- 装：`adb install -r adb-toolbox.apk`；重启 Aerial Lite（`am force-stop` + `am start`）后磁贴出现
+- 已用 Aerial Lite 手机页 API 把它排到第 1 位：`POST /<token>/api/layout` `op=move&key=app.orchard.tv.box&target=com.xiaodianshi.tv.yst`
+- 实测点它 → `mCurrentFocus=com.android.FactoryAdjust/com.android.FactoryAdjust.FactoryActivity`，就是 CTS/Android Setting 那个工程菜单
+- 说明：`开发者选项`、`CTS SETTINGS` 的页面被夏普设成不对外打开，无法单独做桌面图标；这一个「ADB 工程菜单」磁贴就是它们的统一入口（进工程菜单 → CTS ON → Android Setting → 开发者选项 → USB 调试）
+- 附带文件：`apps/adb-toolbox.apk`、`toolbox/MainActivity.java`、`toolbox/AndroidManifest.xml`、`images/10-home-with-factory-tile.jpg`、`images/11-factory-menu-opened-from-tile.jpg`
+
+### 壁纸 / 屏保（Apple TV 风）
+Aerial Lite 本身就是 tvOS 风格（五列大磁贴 + 玻璃 Dock + 顶栏时钟天气）。手机配置页（在桌面右上角状态按钮 → 控制中心 → **个性化**，右侧二维码就是地址，token 每次随机）提供 HTTP API：
+
+```bash
+# 二维码解码拿到地址（tools/qr-from-screenshot.swift 可解截图里的二维码）
+B=http://192.168.10.10:8790/44hbujcc
+curl -s $B/api/state                          # 读全量状态（应用、布局、壁纸、设置）
+curl -s -X POST $B/api/wallpaper  -d "id=grad:hills_dusk"   # 壁纸：山丘·暮色（内置 tvOS 风渐变）
+curl -s -X POST $B/api/screensaver -d "mode=aerial"          # 屏保：Apple 航拍视频
+curl -s -X POST $B/api/layout -d "op=move&key=app.orchard.tv.box&target=com.xiaodianshi.tv.yst"
+```
+
+- 可选内置壁纸 id：`grad:hills_dawn|hills_dusk|hills_mist|hills_night|dunes_gold|dunes_moon|sea_sunset|sea_clear|waves_blue|waves_coral|waves_violet|glow_pink|aurora|glow_lime`；`daily:latest` 是必应每日一图（离线时回落到 `hills_dusk`）
+- Lite **不支持航拍动态壁纸**（文档明说不做），但**屏保支持 Apple 航拍**（H.264，走本机 127.0.0.1 代理 + 内置 Apple 根证书）
