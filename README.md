@@ -164,3 +164,22 @@ curl -s -X POST $B/api/layout -d "op=move&key=app.orchard.tv.box&target=com.xiao
 
 - 可选内置壁纸 id：`grad:hills_dawn|hills_dusk|hills_mist|hills_night|dunes_gold|dunes_moon|sea_sunset|sea_clear|waves_blue|waves_coral|waves_violet|glow_pink|aurora|glow_lime`；`daily:latest` 是必应每日一图（离线时回落到 `hills_dusk`）
 - Lite **不支持航拍动态壁纸**（文档明说不做），但**屏保支持 Apple 航拍**（H.264，走本机 127.0.0.1 代理 + 内置 Apple 根证书）
+
+## 七、影视库（Android 4.4 能装的）2027-01-02 追加
+
+| App | 包名 | 版本 | minSdk | 状态 |
+|---|---|---|---|---|
+| 跳跳TVBOX（TVBoxOS） | `com.github.tvbox.osc.jun` | 1.0.17（33.6MB） | 19（4.4） | ✅ 已装，已配「饭太硬」线路，首页有片单 |
+| 影视仓V3（兼容安卓4） | `com.mygithub0.tvbox0.osd_kitkat` | 3.0.36（29.6MB） | 16 | ✅ 已装，配置需在 TV 上「配置/线路」里填推送链接（见下） |
+
+来源：
+- 跳跳TVBox：Gitee `jwzx1117/TVBoxOS` release v1.0.17（`TVBox-1.0.17-release-signed.apk`，经 127.0.0.1:1082 节点下载）
+- 影视仓V3：GitHub `youhunwl/TVAPP` 仓库 `影视/影视仓/影视仓V3稳定版-3.0.36_兼容安卓4.apk`
+
+坑 & 做法：
+- **内部存储只有 233MB 空闲**（/data 1.9G 已用 1.7G），`adb install` 直接报 `INSTALL_FAILED_INSUFFICIENT_STORAGE`（logcat：`free_cache(263960985) avail 192483328`）。
+  → 改 `adb install -r -s` **装到 SD 卡**（`/mnt/mmcblk1/mmcblk1p1` 14.8G 空闲），两个都装成功。
+- 跳跳TVBox 配置：首次弹「使用说明」→ 知道了 → 设置 → **多仓配置** → `默认多仓(Gitee)` 选择线路 → 选「饭太硬」→ 首页出片单。
+  Gitee collection.json 里饭太硬地址：`https://qist.wyfc.qzz.io/fty.json`
+- 影视仓V3 配置入口：首页 → 配置/线路 → 弹「推送链接」（内有二维码 `http://192.168.10.10:9979/`）。它的手机网页脚本 `script.js` 用 `POST /action`（`do=push&url=…`、`do=pushStore&pushStore_name=…&pushStore_url=…`），本机用 curl 推过两次返回 ok，但首页仍空，未生效——留待后续在 TV 上用遥控器填或手机页手动点。
+- 两个 App 装好后 Aerial Lite 桌面自动多出同名磁贴（已被 Aerial 扫到，见 `images/12-home-with-video-apps.jpg`）
